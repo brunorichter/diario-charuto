@@ -3,6 +3,26 @@ export interface CriterionScore {
   notes: string;
 }
 
+export type TastingStage = 'initial' | 'firstThird' | 'secondThird' | 'lastThird';
+
+export type StageFlavors = Record<TastingStage, string[]>;
+
+export const TASTING_STAGES: { key: TastingStage; label: string; shortLabel: string }[] = [
+  { key: 'initial', label: 'Parte inicial', shortLabel: 'Inicial' },
+  { key: 'firstThird', label: 'Primeiro terço', shortLabel: '1º Terço' },
+  { key: 'secondThird', label: 'Segundo terço', shortLabel: '2º Terço' },
+  { key: 'lastThird', label: 'Terceiro terço', shortLabel: '3º Terço' },
+];
+
+export function createEmptyStageFlavors(): StageFlavors {
+  return {
+    initial: [],
+    firstThird: [],
+    secondThird: [],
+    lastThird: [],
+  };
+}
+
 export interface CigarReview {
   id: string;
   createdAt: string;
@@ -34,8 +54,9 @@ export interface CigarReview {
   duration: string;
   perceivedStrength: 'Suave' | 'Suave a Médio' | 'Médio' | 'Médio a Forte' | 'Forte' | '';
 
-  // Notas da Roda de Sabores
+  // Notas da Roda de Sabores (unificado e por etapa)
   selectedFlavors: string[];
+  flavorsByStage?: StageFlavors;
 }
 
 export const FLAVOR_WHEEL_DATA = [
