@@ -3,7 +3,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   CigarReview,
+  StageFlavors,
+  TASTING_STAGES,
+  TastingStage,
   calculateTotalScore,
+  createEmptyStageFlavors,
   getScoreClassification,
 } from '@/types/cigar';
 import CriterionInput from '@/components/CriterionInput';
@@ -51,7 +55,22 @@ const createEmptyReview = (): CigarReview => ({
   duration: '',
   perceivedStrength: '',
   selectedFlavors: [],
+  flavorsByStage: createEmptyStageFlavors(),
 });
+
+const getReviewStageFlavors = (review: CigarReview): StageFlavors => {
+  if (review.flavorsByStage) {
+    return {
+      ...createEmptyStageFlavors(),
+      ...review.flavorsByStage,
+    };
+  }
+  const base = createEmptyStageFlavors();
+  if (review.selectedFlavors?.length > 0) {
+    base.initial = [...review.selectedFlavors];
+  }
+  return base;
+};
 
 export default function CigarTastingApp() {
   const [reviews, setReviews] = useState<CigarReview[]>([]);
@@ -129,14 +148,33 @@ export default function CigarTastingApp() {
     }
   };
 
-  const toggleFlavor = (flavor: string) => {
+  const toggleFlavor = (stage: TastingStage, flavor: string) => {
     setCurrentReview((prev) => {
-      const exists = prev.selectedFlavors.includes(flavor);
+      const currentStages = getReviewStageFlavors(prev);
+      const stageList = currentStages[stage] || [];
+      const exists = stageList.includes(flavor);
+      const updatedStageList = exists
+        ? stageList.filter((f) => f !== flavor)
+        : [...stageList, flavor];
+
+      const updatedStages: StageFlavors = {
+        ...currentStages,
+        [stage]: updatedStageList,
+      };
+
+      const combined = Array.from(
+        new Set([
+          ...updatedStages.initial,
+          ...updatedStages.firstThird,
+          ...updatedStages.secondThird,
+          ...updatedStages.lastThird,
+        ])
+      );
+
       return {
         ...prev,
-        selectedFlavors: exists
-          ? prev.selectedFlavors.filter((f) => f !== flavor)
-          : [...prev.selectedFlavors, flavor],
+        flavorsByStage: updatedStages,
+        selectedFlavors: combined,
       };
     });
   };
@@ -161,9 +199,20 @@ export default function CigarTastingApp() {
       `• Fluxo e combustão: ${currentReview.drawAndBurn.score}/10`,
       `• Complexidade e equilíbrio: ${currentReview.complexity.score}/10`,
       `• Experiência geral: ${currentReview.overall.score}/5`,
-      currentReview.selectedFlavors.length > 0
-        ? `\n🎡 *Notas Sensoriais:* ${currentReview.selectedFlavors.join(', ')}`
-        : null,
+      ...(() => {
+        const stages = getReviewStageFlavors(currentReview);
+        const stageLines = TASTING_STAGES.map((s) =>
+          stages[s.key].length > 0
+            ? `• ${s.label}: ${stages[s.key].join(', ')}`
+            : null
+        ).filter(Boolean) as string[];
+        if (stageLines.length > 0) {
+          return [`\n🎡 *Notas Sensoriais por Etapa:*`, ...stageLines];
+        }
+        return currentReview.selectedFlavors.length > 0
+          ? [`\n🎡 *Notas Sensoriais:* ${currentReview.selectedFlavors.join(', ')}`]
+          : [];
+      })(),
       currentReview.drinkPairing
         ? `🥃 *Harmonização:* ${currentReview.drinkPairing}`
         : null,
@@ -771,7 +820,7 @@ export default function CigarTastingApp() {
                     Roda de referência sensorial
                   </h2>
                   <FlavorWheel
-                    selectedFlavors={currentReview.selectedFlavors}
+                    flavorsByStage={getReviewStageFlavors(currentReview)}
                     onToggleFlavor={toggleFlavor}
                   />
                 </section>
